@@ -337,7 +337,7 @@ function handleWorkMinutesChange() {
   settings.workMinutes = clamped;
   el.workMinutesInput.value = clamped;
   saveSettings(settings);
-  if (!state.running && state.phase === "work") {
+  if (!state.running && state.phase === "work" && !state.phaseStarted) {
     state.remainingMs = clamped * 60 * 1000;
     updateDisplay();
   }
@@ -353,7 +353,7 @@ function handleBreakMinutesChange() {
   settings.breakMinutes = clamped;
   el.breakMinutesInput.value = clamped;
   saveSettings(settings);
-  if (!state.running && state.phase === "shortBreak") {
+  if (!state.running && state.phase === "shortBreak" && !state.phaseStarted) {
     state.remainingMs = clamped * 60 * 1000;
     updateDisplay();
   }
