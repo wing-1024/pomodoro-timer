@@ -22,20 +22,15 @@
         placeholder="作業名(例: 線形代数)"
         autocomplete="off"
       >
-      <input type="color" id="task-color-input" title="この作業の色">
       <datalist id="task-name-list"></datalist>
     </div>
+    <div class="color-palette" id="task-color-palette"></div>
     <p class="validation-message" id="task-name-error"></p>
 
     <div class="controls">
       <button id="start-pause-btn">スタート</button>
       <button id="reset-btn">リセット</button>
       <button id="skip-btn">スキップ</button>
-    </div>
-
-    <div class="settings">
-      <label><input type="checkbox" id="sound-toggle" checked> 通知音</label>
-      <label><input type="checkbox" id="test-mode-toggle"> テストモード(全て10秒)</label>
     </div>
 
     <p class="hint">キー操作: Space=スタート/一時停止, R=リセット, S=スキップ</p>
@@ -64,7 +59,10 @@
     <ul class="today-task-list" id="week-task-list"></ul>
   </div>
 
-  <audio id="chime-sound" src="sounds/chime.wav" preload="auto"></audio>
+  <div class="container history-panel">
+    <h2>学習履歴</h2>
+    <div class="history-list" id="history-list"></div>
+  </div>
 
   <script src="lib/chart.umd.min.js"></script>
   <script src="js/storage.js"></script>

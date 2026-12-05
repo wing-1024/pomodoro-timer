@@ -1,15 +1,9 @@
-// ポモドーロタイマー: タイマー本体・通知音・キーボード操作
+// ポモドーロタイマー: タイマー本体・キーボード操作・記録
 
-const DURATIONS_NORMAL = {
+const DURATIONS = {
   work: 25 * 60,
   shortBreak: 5 * 60,
   longBreak: 15 * 60,
-};
-
-const DURATIONS_TEST = {
-  work: 10,
-  shortBreak: 10,
-  longBreak: 10,
 };
 
 const PHASE_LABELS = {
@@ -24,11 +18,10 @@ const state = {
   phase: "work",
   running: false,
   endTime: null, // ms epoch: タイマーが0になる予定時刻 (running中のみ有効)
-  remainingMs: DURATIONS_NORMAL.work * 1000,
+  remainingMs: DURATIONS.work * 1000,
   completedWorkCount: 0, // 長い休憩の判定用 (4で長い休憩)
-  testMode: false,
-  soundEnabled: true,
   sessionTaskName: null, // 現在の作業セッションに確定した作業名(未確定ならnull)
+  selectedColor: COLOR_PALETTE[0], // パレットで選択中の色
 };
 
 let tickIntervalId = null;
@@ -40,11 +33,8 @@ const el = {
   startPauseBtn: document.getElementById("start-pause-btn"),
   resetBtn: document.getElementById("reset-btn"),
   skipBtn: document.getElementById("skip-btn"),
-  soundToggle: document.getElementById("sound-toggle"),
-  testModeToggle: document.getElementById("test-mode-toggle"),
-  chimeSound: document.getElementById("chime-sound"),
   taskNameInput: document.getElementById("task-name-input"),
-  taskColorInput: document.getElementById("task-color-input"),
+  taskColorPalette: document.getElementById("task-color-palette"),
   taskNameError: document.getElementById("task-name-error"),
   taskNameList: document.getElementById("task-name-list"),
   todayCount: document.getElementById("today-count"),
@@ -56,6 +46,7 @@ const el = {
   weekChartCanvas: document.getElementById("week-chart"),
   weekTotalMinutes: document.getElementById("week-total-minutes"),
   weekTaskList: document.getElementById("week-task-list"),
+  historyList: document.getElementById("history-list"),
 };
 
 const WEEK_LENGTH = 7;
@@ -63,8 +54,7 @@ let weekOffset = 0; // 0 = 直近7日間, 負の値ほど過去の週
 let weekChart = null;
 
 function getDurationSeconds(phase) {
-  const table = state.testMode ? DURATIONS_TEST : DURATIONS_NORMAL;
-  return table[phase];
+  return DURATIONS[phase];
 }
 
 function formatTime(ms) {
@@ -126,11 +116,11 @@ function startTimer() {
       return;
     }
     el.taskNameError.textContent = "";
-    setTaskColor(name, el.taskColorInput.value);
+    setTaskColor(name, state.selectedColor);
     state.sessionTaskName = name;
     el.taskNameInput.value = name;
     el.taskNameInput.disabled = true;
-    el.taskColorInput.disabled = true;
+    setColorPaletteDisabled(true);
     refreshTaskNameList();
   }
 
@@ -179,18 +169,59 @@ function unlockTaskNameInput() {
   state.sessionTaskName = null;
   el.taskNameError.textContent = "";
   el.taskNameInput.disabled = false;
-  el.taskColorInput.disabled = false;
+  setColorPaletteDisabled(false);
   syncTaskColorPreview();
 }
 
 function syncTaskColorPreview() {
   const name = el.taskNameInput.value.trim();
-  el.taskColorInput.value = name ? ensureColorPreview(name) : peekNextColor();
+  state.selectedColor = name ? ensureColorPreview(name) : peekNextColor();
+  updateColorPaletteSelection();
 }
 
 function ensureColorPreview(name) {
   const colors = loadTaskColors();
   return colors[name] || peekNextColor();
+}
+
+function buildColorPalette() {
+  el.taskColorPalette.innerHTML = "";
+  for (const color of COLOR_PALETTE) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "color-swatch";
+    button.style.backgroundColor = color;
+    button.dataset.color = color;
+    button.title = color;
+    button.addEventListener("click", () => handleColorSwatchClick(color));
+    el.taskColorPalette.appendChild(button);
+  }
+}
+
+function updateColorPaletteSelection() {
+  for (const button of el.taskColorPalette.children) {
+    button.classList.toggle("selected", button.dataset.color === state.selectedColor);
+  }
+}
+
+function setColorPaletteDisabled(disabled) {
+  for (const button of el.taskColorPalette.children) {
+    button.disabled = disabled;
+  }
+}
+
+function handleColorSwatchClick(color) {
+  if (el.taskNameInput.disabled) return;
+  state.selectedColor = color;
+  updateColorPaletteSelection();
+
+  const name = el.taskNameInput.value.trim();
+  if (name && getKnownTaskNames().includes(name)) {
+    setTaskColor(name, color);
+    renderTodaySummary();
+    renderWeekChart();
+    renderHistoryList();
+  }
 }
 
 function refreshTaskNameList() {
@@ -213,10 +244,6 @@ function nextPhaseAfterWork() {
 
 function completePhase(natural) {
   stopTickLoop();
-
-  if (natural && state.soundEnabled) {
-    playChime();
-  }
 
   if (state.phase === "work") {
     if (natural) {
@@ -243,30 +270,8 @@ function resetTimer() {
 }
 
 function skipTimer() {
-  // スキップでは通知音を鳴らさず、現在のフェーズを完了していないものとして次へ進む
+  // スキップでは現在のフェーズを完了していないものとして次へ進む
   completePhase(false);
-}
-
-function playChime() {
-  try {
-    el.chimeSound.currentTime = 0;
-    el.chimeSound.play().catch(() => {});
-  } catch (e) {
-    // 再生に失敗しても処理は継続する
-  }
-}
-
-function handleTestModeToggle() {
-  state.testMode = el.testModeToggle.checked;
-  // モード切替時は現在のフェーズの残り時間を新しい長さに合わせてリセットする
-  if (!state.running) {
-    state.remainingMs = getDurationSeconds(state.phase) * 1000;
-    updateDisplay();
-  }
-}
-
-function handleSoundToggle() {
-  state.soundEnabled = el.soundToggle.checked;
 }
 
 function recordCompletedWork() {
@@ -280,6 +285,7 @@ function recordCompletedWork() {
   });
   renderTodaySummary();
   renderWeekChart();
+  renderHistoryList();
 }
 
 function formatMinutesLabel(value) {
@@ -459,18 +465,110 @@ function handleWeekNext() {
   renderWeekChart();
 }
 
-function handleTaskNameInput() {
-  if (!el.taskNameInput.disabled) {
-    syncTaskColorPreview();
+function renderHistoryList() {
+  const records = loadRecords().slice().sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+
+  el.historyList.innerHTML = "";
+  if (records.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "today-empty";
+    empty.textContent = "まだ記録がありません";
+    el.historyList.appendChild(empty);
+    return;
+  }
+
+  for (const record of records) {
+    el.historyList.appendChild(buildHistoryRow(record));
   }
 }
 
-function handleTaskColorChange() {
-  const name = el.taskNameInput.value.trim();
-  if (name && getKnownTaskNames().includes(name)) {
-    setTaskColor(name, el.taskColorInput.value);
+function buildHistoryRow(record) {
+  const row = document.createElement("div");
+  row.className = "history-row";
+
+  const topRow = document.createElement("div");
+  topRow.className = "history-row-top";
+
+  const bottomRow = document.createElement("div");
+  bottomRow.className = "history-row-bottom";
+
+  const dateInput = document.createElement("input");
+  dateInput.type = "date";
+  dateInput.value = record.date;
+  dateInput.addEventListener("change", () => {
+    if (!dateInput.value) return;
+    updateRecord(record.id, { date: dateInput.value });
     renderTodaySummary();
     renderWeekChart();
+    renderHistoryList();
+  });
+
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.value = record.taskName;
+  nameInput.setAttribute("list", "task-name-list");
+  nameInput.addEventListener("change", () => {
+    const newName = nameInput.value.trim();
+    if (!newName) {
+      nameInput.value = record.taskName;
+      return;
+    }
+    ensureTaskColor(newName);
+    updateRecord(record.id, { taskName: newName });
+    refreshTaskNameList();
+    renderTodaySummary();
+    renderWeekChart();
+    renderHistoryList();
+  });
+
+  const minutesInput = document.createElement("input");
+  minutesInput.type = "number";
+  minutesInput.min = "0.1";
+  minutesInput.step = "0.1";
+  minutesInput.value = record.minutes;
+  minutesInput.addEventListener("change", () => {
+    const value = Math.round(parseFloat(minutesInput.value) * 10) / 10;
+    if (!value || value <= 0) {
+      minutesInput.value = record.minutes;
+      return;
+    }
+    updateRecord(record.id, { minutes: value });
+    renderTodaySummary();
+    renderWeekChart();
+    renderHistoryList();
+  });
+
+  const minutesLabel = document.createElement("span");
+  minutesLabel.className = "history-minutes-label";
+  minutesLabel.textContent = "分";
+
+  const deleteBtn = document.createElement("button");
+  deleteBtn.type = "button";
+  deleteBtn.className = "delete-btn";
+  deleteBtn.textContent = "削除";
+  deleteBtn.addEventListener("click", () => {
+    if (!window.confirm("この記録を削除しますか?")) return;
+    deleteRecord(record.id);
+    renderTodaySummary();
+    renderWeekChart();
+    renderHistoryList();
+  });
+
+  topRow.appendChild(dateInput);
+  topRow.appendChild(deleteBtn);
+
+  bottomRow.appendChild(nameInput);
+  bottomRow.appendChild(minutesInput);
+  bottomRow.appendChild(minutesLabel);
+
+  row.appendChild(topRow);
+  row.appendChild(bottomRow);
+  return row;
+}
+
+function handleTaskNameInput() {
+  if (!el.taskNameInput.disabled) {
+    syncTaskColorPreview();
   }
 }
 
@@ -503,21 +601,17 @@ function init() {
   el.startPauseBtn.addEventListener("click", toggleStartPause);
   el.resetBtn.addEventListener("click", resetTimer);
   el.skipBtn.addEventListener("click", skipTimer);
-  el.soundToggle.addEventListener("change", handleSoundToggle);
-  el.testModeToggle.addEventListener("change", handleTestModeToggle);
   el.taskNameInput.addEventListener("input", handleTaskNameInput);
-  el.taskColorInput.addEventListener("change", handleTaskColorChange);
   el.weekPrevBtn.addEventListener("click", handleWeekPrev);
   el.weekNextBtn.addEventListener("click", handleWeekNext);
   document.addEventListener("keydown", handleKeydown);
 
-  state.soundEnabled = el.soundToggle.checked;
-  state.testMode = el.testModeToggle.checked;
-
+  buildColorPalette();
   refreshTaskNameList();
   syncTaskColorPreview();
   renderTodaySummary();
   renderWeekChart();
+  renderHistoryList();
   updateDisplay();
 }
 

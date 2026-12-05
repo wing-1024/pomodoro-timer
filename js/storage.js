@@ -5,19 +5,42 @@ const STORAGE_KEYS = {
   taskColors: "pomodoro_task_colors",
 };
 
+// 代表的な10色
 const COLOR_PALETTE = [
   "#e57373", "#64b5f6", "#81c784", "#ffb74d",
   "#ba68c8", "#4db6ac", "#f06292", "#a1887f",
-  "#90a4ae", "#dce775", "#7986cb", "#ff8a65",
+  "#90a4ae", "#7986cb",
 ];
 
+function generateRecordId() {
+  if (window.crypto && window.crypto.randomUUID) {
+    return window.crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 function loadRecords() {
+  let records;
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.records);
-    return raw ? JSON.parse(raw) : [];
+    records = raw ? JSON.parse(raw) : [];
   } catch (e) {
-    return [];
+    records = [];
   }
+
+  // 古いデータにidが無い場合はここで割り振って保存し直す
+  let migrated = false;
+  for (const r of records) {
+    if (!r.id) {
+      r.id = generateRecordId();
+      migrated = true;
+    }
+  }
+  if (migrated) {
+    saveRecords(records);
+  }
+
+  return records;
 }
 
 function saveRecords(records) {
@@ -26,9 +49,23 @@ function saveRecords(records) {
 
 function addRecord(record) {
   const records = loadRecords();
-  records.push(record);
+  records.push({ ...record, id: record.id || generateRecordId() });
   saveRecords(records);
   return records;
+}
+
+function updateRecord(id, changes) {
+  const records = loadRecords();
+  const target = records.find((r) => r.id === id);
+  if (!target) return null;
+  Object.assign(target, changes);
+  saveRecords(records);
+  return target;
+}
+
+function deleteRecord(id) {
+  const records = loadRecords().filter((r) => r.id !== id);
+  saveRecords(records);
 }
 
 function loadTaskColors() {
