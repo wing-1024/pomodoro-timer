@@ -221,7 +221,7 @@ function syncTaskColorPreview() {
 
 function ensureColorPreview(name) {
   const colors = loadTaskColors();
-  return colors[name] || peekNextColor();
+  return colors[name] ? colors[name].color : peekNextColor();
 }
 
 function buildColorPalette() {
@@ -256,7 +256,7 @@ function handleColorSwatchClick(color) {
   updateColorPaletteSelection();
 
   const name = el.taskNameInput.value.trim();
-  if (name && getKnownTaskNames().includes(name)) {
+  if (name && getAllTaskNames().includes(name)) {
     setTaskColor(name, color);
     renderTodaySummary();
     renderWeekChart();
@@ -265,7 +265,7 @@ function handleColorSwatchClick(color) {
 }
 
 function refreshTaskNameList() {
-  const names = getKnownTaskNames();
+  const names = getSuggestionTaskNames();
   el.taskNameList.innerHTML = "";
   for (const name of names) {
     const option = document.createElement("option");
@@ -276,7 +276,7 @@ function refreshTaskNameList() {
 
 function getFilteredSuggestions(query) {
   const q = query.trim().toLowerCase();
-  const names = getKnownTaskNames();
+  const names = getSuggestionTaskNames();
   if (!q) return names;
   return names.filter((name) => name.toLowerCase().includes(q));
 }
@@ -326,7 +326,7 @@ function buildSuggestionItem(name) {
   });
   deleteBtn.addEventListener("click", (e) => {
     e.stopPropagation();
-    deleteTaskColor(name);
+    hideTaskSuggestion(name);
     refreshTaskNameList();
     renderTaskSuggestions();
     renderTodaySummary();

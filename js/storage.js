@@ -103,27 +103,49 @@ function deleteRecord(id) {
 }
 
 function loadTaskColors() {
+  let colors;
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.taskColors);
-    return raw ? JSON.parse(raw) : {};
+    colors = raw ? JSON.parse(raw) : {};
   } catch (e) {
-    return {};
+    colors = {};
   }
+
+  // 古いデータ(値が色の文字列そのまま)は { color, hidden } 形式に変換して保存し直す
+  let migrated = false;
+  for (const name of Object.keys(colors)) {
+    if (typeof colors[name] === "string") {
+      colors[name] = { color: colors[name], hidden: false };
+      migrated = true;
+    }
+  }
+  if (migrated) {
+    saveTaskColors(colors);
+  }
+
+  return colors;
 }
 
 function saveTaskColors(colors) {
   localStorage.setItem(STORAGE_KEYS.taskColors, JSON.stringify(colors));
 }
 
-// 未登録の作業名にパレットから色を割り当てて返す(既存ならその色を返す)
+function pickColorForNewTask(colors) {
+  const usedColors = new Set(Object.values(colors).map((entry) => entry.color));
+  const unused = COLOR_PALETTE.find((c) => !usedColors.has(c));
+  if (unused) return unused;
+  // 全色使用済みなら、登録済み件数に応じて周回で割り当てる
+  return COLOR_PALETTE[Object.keys(colors).length % COLOR_PALETTE.length];
+}
+
+// 未登録の作業名に、まだ使われていない色を優先して割り当てて返す(既存ならその色を返す)
 function ensureTaskColor(taskName) {
   const colors = loadTaskColors();
   if (colors[taskName]) {
-    return colors[taskName];
+    return colors[taskName].color;
   }
-  const usedCount = Object.keys(colors).length;
-  const color = COLOR_PALETTE[usedCount % COLOR_PALETTE.length];
-  colors[taskName] = color;
+  const color = pickColorForNewTask(colors);
+  colors[taskName] = { color, hidden: false };
   saveTaskColors(colors);
   return color;
 }
@@ -131,29 +153,38 @@ function ensureTaskColor(taskName) {
 // 保存はせず、新しい作業名に割り当てられるであろう色だけを覗き見する
 function peekNextColor() {
   const colors = loadTaskColors();
-  const usedCount = Object.keys(colors).length;
-  return COLOR_PALETTE[usedCount % COLOR_PALETTE.length];
+  return pickColorForNewTask(colors);
 }
 
 function setTaskColor(taskName, color) {
   const colors = loadTaskColors();
-  colors[taskName] = color;
+  colors[taskName] = { color, hidden: colors[taskName]?.hidden || false };
   saveTaskColors(colors);
 }
 
-function deleteTaskColor(taskName) {
+// 候補ドロップダウンの×ボタン用: 色の対応づけは消さず、候補に出さないようにするだけ
+function hideTaskSuggestion(taskName) {
   const colors = loadTaskColors();
-  delete colors[taskName];
-  saveTaskColors(colors);
+  if (colors[taskName]) {
+    colors[taskName].hidden = true;
+    saveTaskColors(colors);
+  }
 }
 
 function getTaskColor(taskName) {
   const colors = loadTaskColors();
-  return colors[taskName] || "#999999";
+  return colors[taskName] ? colors[taskName].color : "#999999";
 }
 
-function getKnownTaskNames() {
+// これまでに使われたことのある作業名すべて(候補から外したものも含む)
+function getAllTaskNames() {
   return Object.keys(loadTaskColors());
+}
+
+// 候補ドロップダウンや入力補助に出してよい作業名(候補から外したものは除く)
+function getSuggestionTaskNames() {
+  const colors = loadTaskColors();
+  return Object.keys(colors).filter((name) => !colors[name].hidden);
 }
 
 function formatDateKey(date) {
