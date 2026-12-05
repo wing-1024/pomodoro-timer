@@ -14,6 +14,8 @@ const state = {
   remainingMs: settings.workMinutes * 60 * 1000,
   sessionTaskName: null, // 現在の作業セッションに確定した作業名(未確定ならnull)
   selectedColor: COLOR_PALETTE[0], // パレットで選択中の色
+  sessionWorkMinutes: settings.workMinutes, // 現在の作業フェーズが開始した時点の作業時間(記録に使う値)
+  phaseStarted: false, // 現在のフェーズが一度でもカウントダウンを開始したか(一時停止中の再開では再取得しない)
 };
 
 let tickIntervalId = null;
@@ -112,10 +114,22 @@ function lockInTaskName(name) {
   hideTaskSuggestions();
 }
 
+function syncDurationInputsDisabled() {
+  el.workMinutesInput.disabled = state.running;
+  el.breakMinutesInput.disabled = state.running;
+}
+
 function beginTicking() {
+  if (!state.phaseStarted) {
+    if (state.phase === "work") {
+      state.sessionWorkMinutes = settings.workMinutes;
+    }
+    state.phaseStarted = true;
+  }
   state.endTime = Date.now() + state.remainingMs;
   state.running = true;
   startTickLoop();
+  syncDurationInputsDisabled();
   updateDisplay();
 }
 
@@ -141,6 +155,7 @@ function pauseTimer() {
   state.endTime = null;
   state.running = false;
   stopTickLoop();
+  syncDurationInputsDisabled();
   updateDisplay();
 }
 
@@ -157,11 +172,13 @@ function setPhase(phase, { autoStart }) {
   state.remainingMs = getDurationSeconds(phase) * 1000;
   state.endTime = autoStart ? Date.now() + state.remainingMs : null;
   state.running = autoStart;
+  state.phaseStarted = autoStart;
   if (autoStart) {
     startTickLoop();
   } else {
     stopTickLoop();
   }
+  syncDurationInputsDisabled();
 
   if (phase === "work" && !autoStart) {
     unlockTaskNameInput();
@@ -376,7 +393,9 @@ function resetTimer() {
   state.remainingMs = getDurationSeconds("work") * 1000;
   state.endTime = null;
   state.running = false;
+  state.phaseStarted = false;
   unlockTaskNameInput();
+  syncDurationInputsDisabled();
   updateDisplay();
 }
 
@@ -386,7 +405,7 @@ function skipTimer() {
 }
 
 function recordCompletedWork() {
-  const minutes = Math.round((getDurationSeconds("work") / 60) * 100) / 100;
+  const minutes = Math.round(state.sessionWorkMinutes * 100) / 100;
   const now = new Date();
   addRecord({
     date: formatDateKey(now),
@@ -815,6 +834,7 @@ function init() {
   el.workMinutesInput.value = settings.workMinutes;
   el.breakMinutesInput.value = settings.breakMinutes;
   el.autoStartToggle.checked = settings.autoStartNextWork;
+  syncDurationInputsDisabled();
 
   buildColorPalette();
   refreshTaskNameList();
