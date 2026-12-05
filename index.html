@@ -50,8 +50,23 @@
     <ul class="today-task-list" id="today-task-list"></ul>
   </div>
 
+  <div class="container week-panel">
+    <h2>1週間の振り返り</h2>
+    <div class="week-nav">
+      <button id="week-prev-btn">&lt; 前の週</button>
+      <span id="week-range-label"></span>
+      <button id="week-next-btn">次の週 &gt;</button>
+    </div>
+    <canvas id="week-chart" height="220"></canvas>
+    <div class="today-summary">
+      <div><span class="today-summary-value" id="week-total-minutes">0</span> 分(合計)</div>
+    </div>
+    <ul class="today-task-list" id="week-task-list"></ul>
+  </div>
+
   <audio id="chime-sound" src="sounds/chime.wav" preload="auto"></audio>
 
+  <script src="lib/chart.umd.min.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/app.js"></script>
 </body>

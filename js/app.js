@@ -50,7 +50,17 @@ const el = {
   todayCount: document.getElementById("today-count"),
   todayMinutes: document.getElementById("today-minutes"),
   todayTaskList: document.getElementById("today-task-list"),
+  weekPrevBtn: document.getElementById("week-prev-btn"),
+  weekNextBtn: document.getElementById("week-next-btn"),
+  weekRangeLabel: document.getElementById("week-range-label"),
+  weekChartCanvas: document.getElementById("week-chart"),
+  weekTotalMinutes: document.getElementById("week-total-minutes"),
+  weekTaskList: document.getElementById("week-task-list"),
 };
+
+const WEEK_LENGTH = 7;
+let weekOffset = 0; // 0 = 直近7日間, 負の値ほど過去の週
+let weekChart = null;
 
 function getDurationSeconds(phase) {
   const table = state.testMode ? DURATIONS_TEST : DURATIONS_NORMAL;
@@ -269,6 +279,7 @@ function recordCompletedWork() {
     timestamp: now.toISOString(),
   });
   renderTodaySummary();
+  renderWeekChart();
 }
 
 function formatMinutesLabel(value) {
@@ -321,6 +332,133 @@ function renderTodaySummary() {
   }
 }
 
+function getWeekDates(offset) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const endDate = new Date(today);
+  endDate.setDate(endDate.getDate() + offset * WEEK_LENGTH);
+
+  const dates = [];
+  for (let i = WEEK_LENGTH - 1; i >= 0; i--) {
+    const d = new Date(endDate);
+    d.setDate(d.getDate() - i);
+    dates.push(d);
+  }
+  return dates;
+}
+
+const WEEKDAY_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
+
+function formatDayLabel(date) {
+  return `${date.getMonth() + 1}/${date.getDate()}(${WEEKDAY_LABELS[date.getDay()]})`;
+}
+
+function formatFullDate(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}/${m}/${d}`;
+}
+
+function renderWeekChart() {
+  const dates = getWeekDates(weekOffset);
+  const dateKeys = dates.map(formatDateKey);
+
+  el.weekRangeLabel.textContent = `${formatFullDate(dates[0])} 〜 ${formatFullDate(dates[dates.length - 1])}`;
+  el.weekNextBtn.disabled = weekOffset >= 0;
+
+  const records = loadRecords().filter((r) => dateKeys.includes(r.date));
+
+  const taskMinutesByDay = new Map();
+  const taskTotal = new Map();
+  for (const r of records) {
+    const dayIndex = dateKeys.indexOf(r.date);
+    if (!taskMinutesByDay.has(r.taskName)) {
+      taskMinutesByDay.set(r.taskName, new Array(WEEK_LENGTH).fill(0));
+    }
+    taskMinutesByDay.get(r.taskName)[dayIndex] += r.minutes;
+    taskTotal.set(r.taskName, (taskTotal.get(r.taskName) || 0) + r.minutes);
+  }
+
+  const labels = dates.map(formatDayLabel);
+  const datasets = [];
+  for (const [taskName, minutesArr] of taskMinutesByDay) {
+    datasets.push({
+      label: taskName,
+      data: minutesArr.map((v) => Math.round(v * 10) / 10),
+      backgroundColor: getTaskColor(taskName),
+    });
+  }
+
+  if (weekChart) {
+    weekChart.data.labels = labels;
+    weekChart.data.datasets = datasets;
+    weekChart.update();
+  } else {
+    weekChart = new Chart(el.weekChartCanvas, {
+      type: "bar",
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        scales: {
+          x: { stacked: true },
+          y: {
+            stacked: true,
+            beginAtZero: true,
+            title: { display: true, text: "分" },
+          },
+        },
+        plugins: {
+          legend: { position: "bottom" },
+        },
+      },
+    });
+  }
+
+  const weekTotalMinutes = records.reduce((sum, r) => sum + r.minutes, 0);
+  el.weekTotalMinutes.textContent = formatMinutesLabel(Math.round(weekTotalMinutes * 10) / 10);
+
+  el.weekTaskList.innerHTML = "";
+  if (taskTotal.size === 0) {
+    const li = document.createElement("li");
+    li.className = "today-empty";
+    li.textContent = "まだ記録がありません";
+    el.weekTaskList.appendChild(li);
+    return;
+  }
+
+  for (const [taskName, minutes] of taskTotal) {
+    const li = document.createElement("li");
+
+    const dot = document.createElement("span");
+    dot.className = "task-color-dot";
+    dot.style.backgroundColor = getTaskColor(taskName);
+
+    const text = document.createElement("span");
+    text.className = "task-name-text";
+    text.textContent = taskName;
+
+    const mins = document.createElement("span");
+    mins.textContent = `${formatMinutesLabel(Math.round(minutes * 10) / 10)}分`;
+
+    li.appendChild(dot);
+    li.appendChild(text);
+    li.appendChild(mins);
+    el.weekTaskList.appendChild(li);
+  }
+}
+
+function handleWeekPrev() {
+  weekOffset -= 1;
+  renderWeekChart();
+}
+
+function handleWeekNext() {
+  if (weekOffset >= 0) return;
+  weekOffset += 1;
+  renderWeekChart();
+}
+
 function handleTaskNameInput() {
   if (!el.taskNameInput.disabled) {
     syncTaskColorPreview();
@@ -332,6 +470,7 @@ function handleTaskColorChange() {
   if (name && getKnownTaskNames().includes(name)) {
     setTaskColor(name, el.taskColorInput.value);
     renderTodaySummary();
+    renderWeekChart();
   }
 }
 
@@ -368,6 +507,8 @@ function init() {
   el.testModeToggle.addEventListener("change", handleTestModeToggle);
   el.taskNameInput.addEventListener("input", handleTaskNameInput);
   el.taskColorInput.addEventListener("change", handleTaskColorChange);
+  el.weekPrevBtn.addEventListener("click", handleWeekPrev);
+  el.weekNextBtn.addEventListener("click", handleWeekNext);
   document.addEventListener("keydown", handleKeydown);
 
   state.soundEnabled = el.soundToggle.checked;
@@ -376,6 +517,7 @@ function init() {
   refreshTaskNameList();
   syncTaskColorPreview();
   renderTodaySummary();
+  renderWeekChart();
   updateDisplay();
 }
 
