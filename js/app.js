@@ -119,14 +119,15 @@ function syncDurationInputsDisabled() {
   el.breakMinutesInput.disabled = state.running;
 }
 
-function beginTicking() {
+function beginTicking(fromTime) {
   if (!state.phaseStarted) {
     if (state.phase === "work") {
       state.sessionWorkMinutes = settings.workMinutes;
     }
     state.phaseStarted = true;
   }
-  state.endTime = Date.now() + state.remainingMs;
+  const base = fromTime != null ? fromTime : Date.now();
+  state.endTime = base + state.remainingMs;
   state.running = true;
   startTickLoop();
   syncDurationInputsDisabled();
@@ -167,10 +168,11 @@ function toggleStartPause() {
   }
 }
 
-function setPhase(phase, { autoStart }) {
+function setPhase(phase, { autoStart, from }) {
   state.phase = phase;
   state.remainingMs = getDurationSeconds(phase) * 1000;
-  state.endTime = autoStart ? Date.now() + state.remainingMs : null;
+  const base = from != null ? from : Date.now();
+  state.endTime = autoStart ? base + state.remainingMs : null;
   state.running = autoStart;
   state.phaseStarted = autoStart;
   if (autoStart) {
@@ -366,13 +368,14 @@ function handleAutoStartToggle() {
 
 function completePhase(natural) {
   stopTickLoop();
+  const completedAt = state.endTime; // このフェーズが本来終わるはずだった予定時刻
 
   if (state.phase === "work") {
     if (natural) {
       recordCompletedWork();
     }
-    // 休憩は自動でスタートする
-    setPhase("shortBreak", { autoStart: true });
+    // 休憩は自動でスタートする(予定終了時刻を起点にし、処理が遅れてもずれないようにする)
+    setPhase("shortBreak", { autoStart: true, from: completedAt });
   } else {
     // 休憩が終わったら、次の作業はスタートボタンを押すまで待機する(設定でオンにした場合は自動で始める)
     setPhase("work", { autoStart: false });
@@ -381,7 +384,7 @@ function completePhase(natural) {
       const name = el.taskNameInput.value.trim();
       if (name) {
         lockInTaskName(name);
-        beginTicking();
+        beginTicking(completedAt);
       }
     }
   }
@@ -828,6 +831,12 @@ function init() {
   document.addEventListener("click", (e) => {
     if (!el.taskNameField.contains(e.target)) {
       hideTaskSuggestions();
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    // バックグラウンドでsetIntervalが間引かれていても、タブに戻った瞬間に判定し直す
+    if (document.visibilityState === "visible" && state.running) {
+      tick();
     }
   });
 
