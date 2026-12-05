@@ -694,7 +694,9 @@ function buildHistoryAddForm() {
 }
 
 function renderHistoryList() {
-  const records = loadRecords().slice().sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  const records = loadRecords()
+    .slice()
+    .sort((a, b) => b.date.localeCompare(a.date) || b.timestamp.localeCompare(a.timestamp));
 
   el.historyList.innerHTML = "";
   if (records.length === 0) {
