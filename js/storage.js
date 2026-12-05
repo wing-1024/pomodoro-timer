@@ -4,6 +4,7 @@ const STORAGE_KEYS = {
   records: "pomodoro_records",
   taskColors: "pomodoro_task_colors",
   settings: "pomodoro_settings",
+  timerState: "pomodoro_timer_state",
 };
 
 const DEFAULT_SETTINGS = {
@@ -23,6 +24,19 @@ function loadSettings() {
 
 function saveSettings(settings) {
   localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
+}
+
+function loadTimerState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.timerState);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveTimerState(timerState) {
+  localStorage.setItem(STORAGE_KEYS.timerState, JSON.stringify(timerState));
 }
 
 // 代表的な10色

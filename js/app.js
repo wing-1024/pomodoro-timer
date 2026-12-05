@@ -119,6 +119,18 @@ function syncDurationInputsDisabled() {
   el.breakMinutesInput.disabled = state.running;
 }
 
+function persistTimerState() {
+  saveTimerState({
+    phase: state.phase,
+    running: state.running,
+    endTime: state.endTime,
+    remainingMs: state.remainingMs,
+    sessionTaskName: state.sessionTaskName,
+    sessionWorkMinutes: state.sessionWorkMinutes,
+    phaseStarted: state.phaseStarted,
+  });
+}
+
 function beginTicking(fromTime) {
   if (!state.phaseStarted) {
     if (state.phase === "work") {
@@ -131,6 +143,7 @@ function beginTicking(fromTime) {
   state.running = true;
   startTickLoop();
   syncDurationInputsDisabled();
+  persistTimerState();
   updateDisplay();
 }
 
@@ -157,6 +170,7 @@ function pauseTimer() {
   state.running = false;
   stopTickLoop();
   syncDurationInputsDisabled();
+  persistTimerState();
   updateDisplay();
 }
 
@@ -186,6 +200,7 @@ function setPhase(phase, { autoStart, from }) {
     unlockTaskNameInput();
   }
 
+  persistTimerState();
   updateDisplay();
 }
 
@@ -399,6 +414,7 @@ function resetTimer() {
   state.phaseStarted = false;
   unlockTaskNameInput();
   syncDurationInputsDisabled();
+  persistTimerState();
   updateDisplay();
 }
 
@@ -816,6 +832,32 @@ function handleKeydown(e) {
   }
 }
 
+function restoreTimerState() {
+  const saved = loadTimerState();
+  if (!saved) return;
+
+  state.phase = saved.phase;
+  state.running = saved.running;
+  state.endTime = saved.endTime;
+  state.remainingMs = saved.remainingMs;
+  state.sessionTaskName = saved.sessionTaskName;
+  state.sessionWorkMinutes = saved.sessionWorkMinutes;
+  state.phaseStarted = saved.phaseStarted;
+
+  if (state.sessionTaskName) {
+    el.taskNameInput.value = state.sessionTaskName;
+    el.taskNameInput.disabled = true;
+    setColorPaletteDisabled(true);
+  }
+
+  syncDurationInputsDisabled();
+
+  if (state.running) {
+    startTickLoop();
+    tick(); // 離れている間に完了予定時刻を過ぎていれば即座に反映する
+  }
+}
+
 function init() {
   el.startPauseBtn.addEventListener("click", toggleStartPause);
   el.resetBtn.addEventListener("click", resetTimer);
@@ -846,6 +888,7 @@ function init() {
   syncDurationInputsDisabled();
 
   buildColorPalette();
+  restoreTimerState();
   refreshTaskNameList();
   syncTaskColorPreview();
   renderTodaySummary();
