@@ -33,7 +33,9 @@ const el = {
   startPauseBtn: document.getElementById("start-pause-btn"),
   resetBtn: document.getElementById("reset-btn"),
   skipBtn: document.getElementById("skip-btn"),
+  taskNameField: document.getElementById("task-name-field"),
   taskNameInput: document.getElementById("task-name-input"),
+  taskSuggestions: document.getElementById("task-suggestions"),
   taskColorPalette: document.getElementById("task-color-palette"),
   taskNameError: document.getElementById("task-name-error"),
   taskNameList: document.getElementById("task-name-list"),
@@ -122,6 +124,7 @@ function startTimer() {
     el.taskNameInput.disabled = true;
     setColorPaletteDisabled(true);
     refreshTaskNameList();
+    hideTaskSuggestions();
   }
 
   state.endTime = Date.now() + state.remainingMs;
@@ -171,6 +174,7 @@ function unlockTaskNameInput() {
   el.taskNameInput.disabled = false;
   setColorPaletteDisabled(false);
   syncTaskColorPreview();
+  hideTaskSuggestions();
 }
 
 function syncTaskColorPreview() {
@@ -232,6 +236,76 @@ function refreshTaskNameList() {
     option.value = name;
     el.taskNameList.appendChild(option);
   }
+}
+
+function getFilteredSuggestions(query) {
+  const q = query.trim().toLowerCase();
+  const names = getKnownTaskNames();
+  if (!q) return names;
+  return names.filter((name) => name.toLowerCase().includes(q));
+}
+
+function renderTaskSuggestions() {
+  if (el.taskNameInput.disabled) {
+    hideTaskSuggestions();
+    return;
+  }
+
+  const matches = getFilteredSuggestions(el.taskNameInput.value);
+  if (matches.length === 0) {
+    hideTaskSuggestions();
+    return;
+  }
+
+  el.taskSuggestions.innerHTML = "";
+  for (const name of matches) {
+    el.taskSuggestions.appendChild(buildSuggestionItem(name));
+  }
+  el.taskSuggestions.classList.add("visible");
+}
+
+function buildSuggestionItem(name) {
+  const item = document.createElement("div");
+  item.className = "suggestion-item";
+
+  const label = document.createElement("span");
+  label.className = "suggestion-name";
+  label.textContent = name;
+  label.addEventListener("mousedown", (e) => {
+    // input のblurより先に発火させ、選択処理中にフォーカスが外れないようにする
+    e.preventDefault();
+    el.taskNameInput.value = name;
+    syncTaskColorPreview();
+    hideTaskSuggestions();
+  });
+
+  const deleteBtn = document.createElement("button");
+  deleteBtn.type = "button";
+  deleteBtn.className = "suggestion-delete";
+  deleteBtn.textContent = "×";
+  deleteBtn.title = `${name} を候補から削除`;
+  deleteBtn.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  deleteBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    deleteTaskColor(name);
+    refreshTaskNameList();
+    renderTaskSuggestions();
+    renderTodaySummary();
+    renderWeekChart();
+    renderHistoryList();
+  });
+
+  item.appendChild(label);
+  item.appendChild(deleteBtn);
+  return item;
+}
+
+function hideTaskSuggestions() {
+  el.taskSuggestions.classList.remove("visible");
+  el.taskSuggestions.innerHTML = "";
 }
 
 function nextPhaseAfterWork() {
@@ -569,6 +643,13 @@ function buildHistoryRow(record) {
 function handleTaskNameInput() {
   if (!el.taskNameInput.disabled) {
     syncTaskColorPreview();
+    renderTaskSuggestions();
+  }
+}
+
+function handleTaskNameFocus() {
+  if (!el.taskNameInput.disabled) {
+    renderTaskSuggestions();
   }
 }
 
@@ -602,9 +683,15 @@ function init() {
   el.resetBtn.addEventListener("click", resetTimer);
   el.skipBtn.addEventListener("click", skipTimer);
   el.taskNameInput.addEventListener("input", handleTaskNameInput);
+  el.taskNameInput.addEventListener("focus", handleTaskNameFocus);
   el.weekPrevBtn.addEventListener("click", handleWeekPrev);
   el.weekNextBtn.addEventListener("click", handleWeekNext);
   document.addEventListener("keydown", handleKeydown);
+  document.addEventListener("click", (e) => {
+    if (!el.taskNameField.contains(e.target)) {
+      hideTaskSuggestions();
+    }
+  });
 
   buildColorPalette();
   refreshTaskNameList();

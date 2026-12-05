@@ -107,6 +107,12 @@ function setTaskColor(taskName, color) {
   saveTaskColors(colors);
 }
 
+function deleteTaskColor(taskName) {
+  const colors = loadTaskColors();
+  delete colors[taskName];
+  saveTaskColors(colors);
+}
+
 function getTaskColor(taskName) {
   const colors = loadTaskColors();
   return colors[taskName] || "#999999";

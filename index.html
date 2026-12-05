@@ -15,13 +15,15 @@
     <div class="session-info" id="session-info">セッション 1 / 4</div>
 
     <div class="task-input-row">
-      <input
-        type="text"
-        id="task-name-input"
-        list="task-name-list"
-        placeholder="作業名(例: 線形代数)"
-        autocomplete="off"
-      >
+      <div class="task-name-field" id="task-name-field">
+        <input
+          type="text"
+          id="task-name-input"
+          placeholder="作業名(例: 線形代数)"
+          autocomplete="off"
+        >
+        <div class="suggestions-dropdown" id="task-suggestions"></div>
+      </div>
       <datalist id="task-name-list"></datalist>
     </div>
     <div class="color-palette" id="task-color-palette"></div>
