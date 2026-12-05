@@ -3,23 +3,18 @@
 const DURATIONS = {
   work: 25 * 60,
   shortBreak: 5 * 60,
-  longBreak: 15 * 60,
 };
 
 const PHASE_LABELS = {
   work: "作業中",
   shortBreak: "休憩中",
-  longBreak: "長い休憩中",
 };
-
-const WORK_SESSIONS_PER_CYCLE = 4;
 
 const state = {
   phase: "work",
   running: false,
   endTime: null, // ms epoch: タイマーが0になる予定時刻 (running中のみ有効)
   remainingMs: DURATIONS.work * 1000,
-  completedWorkCount: 0, // 長い休憩の判定用 (4で長い休憩)
   sessionTaskName: null, // 現在の作業セッションに確定した作業名(未確定ならnull)
   selectedColor: COLOR_PALETTE[0], // パレットで選択中の色
 };
@@ -29,7 +24,6 @@ let tickIntervalId = null;
 const el = {
   statusLabel: document.getElementById("status-label"),
   timerDisplay: document.getElementById("timer-display"),
-  sessionInfo: document.getElementById("session-info"),
   startPauseBtn: document.getElementById("start-pause-btn"),
   resetBtn: document.getElementById("reset-btn"),
   skipBtn: document.getElementById("skip-btn"),
@@ -79,7 +73,6 @@ function updateDisplay() {
 
   el.timerDisplay.textContent = timeText;
   el.statusLabel.textContent = PHASE_LABELS[state.phase];
-  el.sessionInfo.textContent = `セッション ${(state.completedWorkCount % WORK_SESSIONS_PER_CYCLE) + 1} / ${WORK_SESSIONS_PER_CYCLE}`;
   el.startPauseBtn.textContent = state.running ? "一時停止" : "スタート";
 
   document.body.className = `phase-${state.phase}`;
@@ -308,14 +301,6 @@ function hideTaskSuggestions() {
   el.taskSuggestions.innerHTML = "";
 }
 
-function nextPhaseAfterWork() {
-  state.completedWorkCount += 1;
-  if (state.completedWorkCount % WORK_SESSIONS_PER_CYCLE === 0) {
-    return "longBreak";
-  }
-  return "shortBreak";
-}
-
 function completePhase(natural) {
   stopTickLoop();
 
@@ -323,9 +308,8 @@ function completePhase(natural) {
     if (natural) {
       recordCompletedWork();
     }
-    const next = nextPhaseAfterWork();
     // 休憩は自動でスタートする
-    setPhase(next, { autoStart: true });
+    setPhase("shortBreak", { autoStart: true });
   } else {
     // 休憩が終わったら、次の作業はスタートボタンを押すまで待機する
     setPhase("work", { autoStart: false });
@@ -335,7 +319,6 @@ function completePhase(natural) {
 function resetTimer() {
   stopTickLoop();
   state.phase = "work";
-  state.completedWorkCount = 0;
   state.remainingMs = getDurationSeconds("work") * 1000;
   state.endTime = null;
   state.running = false;
