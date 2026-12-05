@@ -35,6 +35,17 @@
     </div>
 
     <p class="hint">キー操作: Space=スタート/一時停止, R=リセット, S=スキップ</p>
+
+    <div class="settings">
+      <div class="duration-settings">
+        <label>作業<input type="number" id="work-minutes-input" min="1" max="180" step="1"> 分</label>
+        <label>休憩<input type="number" id="break-minutes-input" min="1" max="60" step="1"> 分</label>
+      </div>
+      <label class="auto-start-label">
+        <input type="checkbox" id="auto-start-toggle">
+        休憩が終わったら自動で次の作業を始める
+      </label>
+    </div>
   </div>
 
   <div class="container today-panel">

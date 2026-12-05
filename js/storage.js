@@ -3,7 +3,27 @@
 const STORAGE_KEYS = {
   records: "pomodoro_records",
   taskColors: "pomodoro_task_colors",
+  settings: "pomodoro_settings",
 };
+
+const DEFAULT_SETTINGS = {
+  workMinutes: 25,
+  breakMinutes: 5,
+  autoStartNextWork: false,
+};
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.settings);
+    return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS };
+  } catch (e) {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+function saveSettings(settings) {
+  localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
+}
 
 // 代表的な10色
 const COLOR_PALETTE = [

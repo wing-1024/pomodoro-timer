@@ -1,20 +1,17 @@
 // ポモドーロタイマー: タイマー本体・キーボード操作・記録
 
-const DURATIONS = {
-  work: 25 * 60,
-  shortBreak: 5 * 60,
-};
-
 const PHASE_LABELS = {
   work: "作業中",
   shortBreak: "休憩中",
 };
 
+const settings = loadSettings();
+
 const state = {
   phase: "work",
   running: false,
   endTime: null, // ms epoch: タイマーが0になる予定時刻 (running中のみ有効)
-  remainingMs: DURATIONS.work * 1000,
+  remainingMs: settings.workMinutes * 60 * 1000,
   sessionTaskName: null, // 現在の作業セッションに確定した作業名(未確定ならnull)
   selectedColor: COLOR_PALETTE[0], // パレットで選択中の色
 };
@@ -43,6 +40,9 @@ const el = {
   weekTotalMinutes: document.getElementById("week-total-minutes"),
   weekTaskList: document.getElementById("week-task-list"),
   historyList: document.getElementById("history-list"),
+  workMinutesInput: document.getElementById("work-minutes-input"),
+  breakMinutesInput: document.getElementById("break-minutes-input"),
+  autoStartToggle: document.getElementById("auto-start-toggle"),
 };
 
 const WEEK_LENGTH = 7;
@@ -50,7 +50,7 @@ let weekOffset = 0; // 0 = 直近7日間, 負の値ほど過去の週
 let weekChart = null;
 
 function getDurationSeconds(phase) {
-  return DURATIONS[phase];
+  return (phase === "work" ? settings.workMinutes : settings.breakMinutes) * 60;
 }
 
 function formatTime(ms) {
@@ -100,6 +100,24 @@ function stopTickLoop() {
   }
 }
 
+function lockInTaskName(name) {
+  el.taskNameError.textContent = "";
+  setTaskColor(name, state.selectedColor);
+  state.sessionTaskName = name;
+  el.taskNameInput.value = name;
+  el.taskNameInput.disabled = true;
+  setColorPaletteDisabled(true);
+  refreshTaskNameList();
+  hideTaskSuggestions();
+}
+
+function beginTicking() {
+  state.endTime = Date.now() + state.remainingMs;
+  state.running = true;
+  startTickLoop();
+  updateDisplay();
+}
+
 function startTimer() {
   if (state.running) return;
 
@@ -110,20 +128,10 @@ function startTimer() {
       el.taskNameInput.focus();
       return;
     }
-    el.taskNameError.textContent = "";
-    setTaskColor(name, state.selectedColor);
-    state.sessionTaskName = name;
-    el.taskNameInput.value = name;
-    el.taskNameInput.disabled = true;
-    setColorPaletteDisabled(true);
-    refreshTaskNameList();
-    hideTaskSuggestions();
+    lockInTaskName(name);
   }
 
-  state.endTime = Date.now() + state.remainingMs;
-  state.running = true;
-  startTickLoop();
-  updateDisplay();
+  beginTicking();
 }
 
 function pauseTimer() {
@@ -301,6 +309,43 @@ function hideTaskSuggestions() {
   el.taskSuggestions.innerHTML = "";
 }
 
+function handleWorkMinutesChange() {
+  const value = Math.round(parseFloat(el.workMinutesInput.value));
+  if (!value || value < 1) {
+    el.workMinutesInput.value = settings.workMinutes;
+    return;
+  }
+  const clamped = Math.min(180, value);
+  settings.workMinutes = clamped;
+  el.workMinutesInput.value = clamped;
+  saveSettings(settings);
+  if (!state.running && state.phase === "work") {
+    state.remainingMs = clamped * 60 * 1000;
+    updateDisplay();
+  }
+}
+
+function handleBreakMinutesChange() {
+  const value = Math.round(parseFloat(el.breakMinutesInput.value));
+  if (!value || value < 1) {
+    el.breakMinutesInput.value = settings.breakMinutes;
+    return;
+  }
+  const clamped = Math.min(60, value);
+  settings.breakMinutes = clamped;
+  el.breakMinutesInput.value = clamped;
+  saveSettings(settings);
+  if (!state.running && state.phase === "shortBreak") {
+    state.remainingMs = clamped * 60 * 1000;
+    updateDisplay();
+  }
+}
+
+function handleAutoStartToggle() {
+  settings.autoStartNextWork = el.autoStartToggle.checked;
+  saveSettings(settings);
+}
+
 function completePhase(natural) {
   stopTickLoop();
 
@@ -311,8 +356,16 @@ function completePhase(natural) {
     // 休憩は自動でスタートする
     setPhase("shortBreak", { autoStart: true });
   } else {
-    // 休憩が終わったら、次の作業はスタートボタンを押すまで待機する
+    // 休憩が終わったら、次の作業はスタートボタンを押すまで待機する(設定でオンにした場合は自動で始める)
     setPhase("work", { autoStart: false });
+
+    if (settings.autoStartNextWork) {
+      const name = el.taskNameInput.value.trim();
+      if (name) {
+        lockInTaskName(name);
+        beginTicking();
+      }
+    }
   }
 }
 
@@ -669,12 +722,19 @@ function init() {
   el.taskNameInput.addEventListener("focus", handleTaskNameFocus);
   el.weekPrevBtn.addEventListener("click", handleWeekPrev);
   el.weekNextBtn.addEventListener("click", handleWeekNext);
+  el.workMinutesInput.addEventListener("change", handleWorkMinutesChange);
+  el.breakMinutesInput.addEventListener("change", handleBreakMinutesChange);
+  el.autoStartToggle.addEventListener("change", handleAutoStartToggle);
   document.addEventListener("keydown", handleKeydown);
   document.addEventListener("click", (e) => {
     if (!el.taskNameField.contains(e.target)) {
       hideTaskSuggestions();
     }
   });
+
+  el.workMinutesInput.value = settings.workMinutes;
+  el.breakMinutesInput.value = settings.breakMinutes;
+  el.autoStartToggle.checked = settings.autoStartNextWork;
 
   buildColorPalette();
   refreshTaskNameList();
