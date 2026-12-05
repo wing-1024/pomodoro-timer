@@ -39,6 +39,7 @@ const el = {
   weekChartCanvas: document.getElementById("week-chart"),
   weekTotalMinutes: document.getElementById("week-total-minutes"),
   weekTaskList: document.getElementById("week-task-list"),
+  historyAdd: document.getElementById("history-add"),
   historyList: document.getElementById("history-list"),
   workMinutesInput: document.getElementById("work-minutes-input"),
   breakMinutesInput: document.getElementById("break-minutes-input"),
@@ -575,6 +576,85 @@ function handleWeekNext() {
   renderWeekChart();
 }
 
+function buildHistoryAddForm() {
+  const row = document.createElement("div");
+  row.className = "history-row";
+
+  const topRow = document.createElement("div");
+  topRow.className = "history-row-top";
+
+  const bottomRow = document.createElement("div");
+  bottomRow.className = "history-row-bottom";
+
+  const dateInput = document.createElement("input");
+  dateInput.type = "date";
+  dateInput.value = formatDateKey(new Date());
+
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.placeholder = "作業名(例: 英単語)";
+  nameInput.setAttribute("list", "task-name-list");
+
+  const minutesInput = document.createElement("input");
+  minutesInput.type = "number";
+  minutesInput.min = "0.1";
+  minutesInput.step = "0.1";
+  minutesInput.placeholder = "分";
+
+  const minutesLabel = document.createElement("span");
+  minutesLabel.className = "history-minutes-label";
+  minutesLabel.textContent = "分";
+
+  const addBtn = document.createElement("button");
+  addBtn.type = "button";
+  addBtn.className = "add-btn";
+  addBtn.textContent = "追加";
+  addBtn.addEventListener("click", () => {
+    const date = dateInput.value;
+    const name = nameInput.value.trim();
+    const minutes = Math.round(parseFloat(minutesInput.value) * 10) / 10;
+
+    if (!date) return;
+    if (!name) {
+      nameInput.focus();
+      return;
+    }
+    if (!minutes || minutes <= 0) {
+      minutesInput.focus();
+      return;
+    }
+
+    ensureTaskColor(name);
+    addRecord({
+      date,
+      taskName: name,
+      minutes,
+      timestamp: new Date().toISOString(),
+    });
+
+    nameInput.value = "";
+    minutesInput.value = "";
+    dateInput.value = formatDateKey(new Date());
+    nameInput.focus();
+
+    refreshTaskNameList();
+    renderTodaySummary();
+    renderWeekChart();
+    renderHistoryList();
+  });
+
+  topRow.appendChild(dateInput);
+  topRow.appendChild(addBtn);
+
+  bottomRow.appendChild(nameInput);
+  bottomRow.appendChild(minutesInput);
+  bottomRow.appendChild(minutesLabel);
+
+  row.appendChild(topRow);
+  row.appendChild(bottomRow);
+  return row;
+}
+
 function renderHistoryList() {
   const records = loadRecords().slice().sort((a, b) => b.timestamp.localeCompare(a.timestamp));
 
@@ -741,6 +821,7 @@ function init() {
   syncTaskColorPreview();
   renderTodaySummary();
   renderWeekChart();
+  el.historyAdd.appendChild(buildHistoryAddForm());
   renderHistoryList();
   updateDisplay();
 }

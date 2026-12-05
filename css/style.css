@@ -424,3 +424,29 @@ h1 {
 .history-row .delete-btn:hover {
   background-color: #e74c3c;
 }
+
+.history-add {
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 2px solid #ddd;
+}
+
+.history-add .history-row {
+  padding: 0;
+  border-bottom: none;
+}
+
+.history-add .add-btn {
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+  padding: 0.3rem 0.6rem;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  background-color: #2e7d32;
+  color: #fff;
+}
+
+.history-add .add-btn:hover {
+  background-color: #388e3c;
+}
