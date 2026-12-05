@@ -34,7 +34,7 @@ body.phase-longBreak {
   padding: 2.5rem 3rem;
   text-align: center;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-  min-width: 360px;
+  width: 460px;
 }
 
 h1 {
@@ -150,7 +150,6 @@ h1 {
 }
 
 .today-panel {
-  min-width: 360px;
   text-align: left;
 }
 
@@ -209,8 +208,6 @@ h1 {
 }
 
 .week-panel {
-  min-width: 360px;
-  max-width: 480px;
   text-align: left;
 }
 
@@ -251,8 +248,6 @@ h1 {
 }
 
 .history-panel {
-  min-width: 360px;
-  max-width: 480px;
   text-align: left;
 }
 
