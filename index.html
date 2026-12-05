@@ -48,33 +48,35 @@
     </div>
   </div>
 
-  <div class="container today-panel">
-    <h2>今日の記録</h2>
-    <div class="today-summary">
-      <div><span class="today-summary-value" id="today-count">0</span> 回完了</div>
-      <div><span class="today-summary-value" id="today-minutes">0</span> 分</div>
+  <div class="panels">
+    <div class="container today-panel">
+      <h2>今日の記録</h2>
+      <div class="today-summary">
+        <div><span class="today-summary-value" id="today-count">0</span> 回完了</div>
+        <div><span class="today-summary-value" id="today-minutes">0</span> 分</div>
+      </div>
+      <ul class="today-task-list" id="today-task-list"></ul>
     </div>
-    <ul class="today-task-list" id="today-task-list"></ul>
-  </div>
 
-  <div class="container week-panel">
-    <h2>1週間の振り返り</h2>
-    <div class="week-nav">
-      <button id="week-prev-btn">&lt; 前の週</button>
-      <span id="week-range-label"></span>
-      <button id="week-next-btn">次の週 &gt;</button>
+    <div class="container week-panel">
+      <h2>1週間の振り返り</h2>
+      <div class="week-nav">
+        <button id="week-prev-btn">&lt; 前の週</button>
+        <span id="week-range-label"></span>
+        <button id="week-next-btn">次の週 &gt;</button>
+      </div>
+      <canvas id="week-chart" height="220"></canvas>
+      <div class="today-summary">
+        <div><span class="today-summary-value" id="week-total-minutes">0</span> 分(合計)</div>
+      </div>
+      <ul class="today-task-list" id="week-task-list"></ul>
     </div>
-    <canvas id="week-chart" height="220"></canvas>
-    <div class="today-summary">
-      <div><span class="today-summary-value" id="week-total-minutes">0</span> 分(合計)</div>
-    </div>
-    <ul class="today-task-list" id="week-task-list"></ul>
-  </div>
 
-  <div class="container history-panel">
-    <h2>学習履歴</h2>
-    <div class="history-add" id="history-add"></div>
-    <div class="history-list" id="history-list"></div>
+    <div class="container history-panel">
+      <h2>学習履歴</h2>
+      <div class="history-add" id="history-add"></div>
+      <div class="history-list" id="history-list"></div>
+    </div>
   </div>
 
   <script src="lib/chart.umd.min.js"></script>
