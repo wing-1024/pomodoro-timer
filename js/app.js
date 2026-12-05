@@ -28,6 +28,7 @@ const state = {
   completedWorkCount: 0, // 長い休憩の判定用 (4で長い休憩)
   testMode: false,
   soundEnabled: true,
+  sessionTaskName: null, // 現在の作業セッションに確定した作業名(未確定ならnull)
 };
 
 let tickIntervalId = null;
@@ -42,6 +43,13 @@ const el = {
   soundToggle: document.getElementById("sound-toggle"),
   testModeToggle: document.getElementById("test-mode-toggle"),
   chimeSound: document.getElementById("chime-sound"),
+  taskNameInput: document.getElementById("task-name-input"),
+  taskColorInput: document.getElementById("task-color-input"),
+  taskNameError: document.getElementById("task-name-error"),
+  taskNameList: document.getElementById("task-name-list"),
+  todayCount: document.getElementById("today-count"),
+  todayMinutes: document.getElementById("today-minutes"),
+  todayTaskList: document.getElementById("today-task-list"),
 };
 
 function getDurationSeconds(phase) {
@@ -99,6 +107,23 @@ function stopTickLoop() {
 
 function startTimer() {
   if (state.running) return;
+
+  if (state.phase === "work" && state.sessionTaskName === null) {
+    const name = el.taskNameInput.value.trim();
+    if (!name) {
+      el.taskNameError.textContent = "作業名を入力してください";
+      el.taskNameInput.focus();
+      return;
+    }
+    el.taskNameError.textContent = "";
+    setTaskColor(name, el.taskColorInput.value);
+    state.sessionTaskName = name;
+    el.taskNameInput.value = name;
+    el.taskNameInput.disabled = true;
+    el.taskColorInput.disabled = true;
+    refreshTaskNameList();
+  }
+
   state.endTime = Date.now() + state.remainingMs;
   state.running = true;
   startTickLoop();
@@ -132,7 +157,40 @@ function setPhase(phase, { autoStart }) {
   } else {
     stopTickLoop();
   }
+
+  if (phase === "work" && !autoStart) {
+    unlockTaskNameInput();
+  }
+
   updateDisplay();
+}
+
+function unlockTaskNameInput() {
+  state.sessionTaskName = null;
+  el.taskNameError.textContent = "";
+  el.taskNameInput.disabled = false;
+  el.taskColorInput.disabled = false;
+  syncTaskColorPreview();
+}
+
+function syncTaskColorPreview() {
+  const name = el.taskNameInput.value.trim();
+  el.taskColorInput.value = name ? ensureColorPreview(name) : peekNextColor();
+}
+
+function ensureColorPreview(name) {
+  const colors = loadTaskColors();
+  return colors[name] || peekNextColor();
+}
+
+function refreshTaskNameList() {
+  const names = getKnownTaskNames();
+  el.taskNameList.innerHTML = "";
+  for (const name of names) {
+    const option = document.createElement("option");
+    option.value = name;
+    el.taskNameList.appendChild(option);
+  }
 }
 
 function nextPhaseAfterWork() {
@@ -151,6 +209,9 @@ function completePhase(natural) {
   }
 
   if (state.phase === "work") {
+    if (natural) {
+      recordCompletedWork();
+    }
     const next = nextPhaseAfterWork();
     // 休憩は自動でスタートする
     setPhase(next, { autoStart: true });
@@ -167,6 +228,7 @@ function resetTimer() {
   state.remainingMs = getDurationSeconds("work") * 1000;
   state.endTime = null;
   state.running = false;
+  unlockTaskNameInput();
   updateDisplay();
 }
 
@@ -195,6 +257,82 @@ function handleTestModeToggle() {
 
 function handleSoundToggle() {
   state.soundEnabled = el.soundToggle.checked;
+}
+
+function recordCompletedWork() {
+  const minutes = Math.round((getDurationSeconds("work") / 60) * 100) / 100;
+  const now = new Date();
+  addRecord({
+    date: formatDateKey(now),
+    taskName: state.sessionTaskName,
+    minutes,
+    timestamp: now.toISOString(),
+  });
+  renderTodaySummary();
+}
+
+function formatMinutesLabel(value) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function renderTodaySummary() {
+  const todayKey = formatDateKey(new Date());
+  const records = loadRecords().filter((r) => r.date === todayKey);
+
+  const totalMinutes = records.reduce((sum, r) => sum + r.minutes, 0);
+  el.todayCount.textContent = String(records.length);
+  el.todayMinutes.textContent = formatMinutesLabel(Math.round(totalMinutes * 10) / 10);
+
+  const byTask = new Map();
+  for (const r of records) {
+    const entry = byTask.get(r.taskName) || { count: 0, minutes: 0 };
+    entry.count += 1;
+    entry.minutes += r.minutes;
+    byTask.set(r.taskName, entry);
+  }
+
+  el.todayTaskList.innerHTML = "";
+  if (byTask.size === 0) {
+    const li = document.createElement("li");
+    li.className = "today-empty";
+    li.textContent = "まだ記録がありません";
+    el.todayTaskList.appendChild(li);
+    return;
+  }
+
+  for (const [taskName, entry] of byTask) {
+    const li = document.createElement("li");
+
+    const dot = document.createElement("span");
+    dot.className = "task-color-dot";
+    dot.style.backgroundColor = getTaskColor(taskName);
+
+    const text = document.createElement("span");
+    text.className = "task-name-text";
+    text.textContent = taskName;
+
+    const count = document.createElement("span");
+    count.textContent = `${entry.count}回`;
+
+    li.appendChild(dot);
+    li.appendChild(text);
+    li.appendChild(count);
+    el.todayTaskList.appendChild(li);
+  }
+}
+
+function handleTaskNameInput() {
+  if (!el.taskNameInput.disabled) {
+    syncTaskColorPreview();
+  }
+}
+
+function handleTaskColorChange() {
+  const name = el.taskNameInput.value.trim();
+  if (name && getKnownTaskNames().includes(name)) {
+    setTaskColor(name, el.taskColorInput.value);
+    renderTodaySummary();
+  }
 }
 
 function isTypingTarget(target) {
@@ -228,11 +366,16 @@ function init() {
   el.skipBtn.addEventListener("click", skipTimer);
   el.soundToggle.addEventListener("change", handleSoundToggle);
   el.testModeToggle.addEventListener("change", handleTestModeToggle);
+  el.taskNameInput.addEventListener("input", handleTaskNameInput);
+  el.taskColorInput.addEventListener("change", handleTaskColorChange);
   document.addEventListener("keydown", handleKeydown);
 
   state.soundEnabled = el.soundToggle.checked;
   state.testMode = el.testModeToggle.checked;
 
+  refreshTaskNameList();
+  syncTaskColorPreview();
+  renderTodaySummary();
   updateDisplay();
 }
 
