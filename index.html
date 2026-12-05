@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ポモドーロタイマー</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="phase-work">
+  <div class="container">
+    <h1>ポモドーロタイマー</h1>
+
+    <div class="status" id="status-label">作業中</div>
+    <div class="timer-display" id="timer-display">25:00</div>
+    <div class="session-info" id="session-info">セッション 1 / 4</div>
+
+    <div class="controls">
+      <button id="start-pause-btn">スタート</button>
+      <button id="reset-btn">リセット</button>
+      <button id="skip-btn">スキップ</button>
+    </div>
+
+    <div class="settings">
+      <label><input type="checkbox" id="sound-toggle" checked> 通知音</label>
+      <label><input type="checkbox" id="test-mode-toggle"> テストモード(全て10秒)</label>
+    </div>
+
+    <p class="hint">キー操作: Space=スタート/一時停止, R=リセット, S=スキップ</p>
+  </div>
+
+  <audio id="chime-sound" src="sounds/chime.wav" preload="auto"></audio>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
